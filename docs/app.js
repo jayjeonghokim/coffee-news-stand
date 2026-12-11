@@ -10,11 +10,12 @@
     back: $("back-btn"), fwd: $("fwd-btn"), speed: $("speed-btn"), scriptBtn: $("script-btn"),
     script: $("script"), audio: $("audio"),
     filters: $("filters"), articles: $("articles"),
+    market: $("market"), marketGrid: $("market-grid"), marketNote: $("market-note"), rangeTabs: $("range-tabs"),
     archiveBtn: $("archive-btn"), archive: $("archive"), archiveClose: $("archive-close"), archiveList: $("archive-list"),
   };
 
   const SPEEDS = [1, 1.25, 1.5, 0.9];
-  const state = { index: [], edition: null, filter: "전체", speedIdx: Number(localStorage.getItem("speedIdx") || 0) % SPEEDS.length };
+  const state = { index: [], edition: null, market: null, range: Number(localStorage.getItem("range") || 30), filter: "전체", speedIdx: Number(localStorage.getItem("speedIdx") || 0) % SPEEDS.length };
 
   // ---------- 공통 ----------
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -236,13 +237,119 @@
     if (speakingBtn === btn) { stopArticleSpeech(); return; }
     player.pause();
     stopArticleSpeech();
-    const u = speech.utter(`${article.title_ko}. ${article.summary_ko}`, SPEEDS[state.speedIdx]);
+    const u = speech.utter(`${article.title_ko}. ${article.body_ko || article.summary_ko}`, SPEEDS[state.speedIdx]);
     u.onend = () => { if (speakingBtn === btn) stopArticleSpeech(); };
     speakingBtn = btn;
     btn.classList.add("is-speaking");
     btn.querySelector("span").textContent = "멈춤";
     speechSynthesis.speak(u);
   }
+
+
+  // ---------- 시세 ----------
+  const fmtNum = (v, d) => Number(v).toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const dir = (v) => (v > 0 ? "up" : v < 0 ? "down" : "flat");
+  const arrow = (v) => (v > 0 ? "▲" : v < 0 ? "▼" : "–");
+  const pct = (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}%`;
+  const dayMs = 86400000;
+
+  // last 날짜로부터 days 일 전(또는 그 직전 거래일)의 값
+  function valueAgo(series, days) {
+    const target = new Date(series[series.length - 1][0]).getTime() - days * dayMs;
+    for (let i = series.length - 1; i >= 0; i--) {
+      if (new Date(series[i][0]).getTime() <= target) return series[i][1];
+    }
+    return null;
+  }
+  const sliceRange = (series, days) => {
+    const from = new Date(series[series.length - 1][0]).getTime() - days * dayMs;
+    const out = series.filter(([d]) => new Date(d).getTime() >= from);
+    return out.length > 1 ? out : series.slice(-2);
+  };
+
+  function chartSVG(points, cls) {
+    const W = 320, H = 96, P = 4;
+    const vals = points.map((p) => p[1]);
+    const min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
+    const x = (i) => P + (i / (points.length - 1)) * (W - P * 2);
+    const y = (v) => P + (1 - (v - min) / span) * (H - P * 2);
+    const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+    const area = `${line}L${x(points.length - 1).toFixed(1)},${H}L${x(0).toFixed(1)},${H}Z`;
+    const base = y(points[0][1]).toFixed(1);
+    return `<svg class="chart ${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <line class="base" x1="0" x2="${W}" y1="${base}" y2="${base}"/>
+      <path class="area" d="${area}"/><path class="line" d="${line}"/>
+      <line class="cursor" x1="0" x2="0" y1="0" y2="${H}"/><circle class="dot" r="3.5"/></svg>`;
+  }
+
+  function renderMarket() {
+    const m = state.market;
+    if (!m?.items?.length) { els.market.hidden = true; return; }
+    els.market.hidden = false;
+    els.rangeTabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.range) === state.range)));
+    els.marketGrid.innerHTML = m.items.map((it, k) => {
+      const s = it.series, last = s[s.length - 1][1], prev = s[s.length - 2][1];
+      const chg = last - prev, chgPct = (last / prev - 1) * 100;
+      const pts = sliceRange(s, state.range);
+      const rangePct = (last / pts[0][1] - 1) * 100;
+      const vals = pts.map((p) => p[1]);
+      const periods = [["1주", 7], ["1개월", 30], ["3개월", 90], ["1년", 365]].map(([label, d]) => {
+        const v = valueAgo(s, d);
+        if (v == null) return "";
+        const p = (last / v - 1) * 100;
+        return `<li><span>${label}</span><b class="${dir(p)}">${pct(p)}</b></li>`;
+      }).join("");
+      return `<article class="quote" data-k="${k}">
+        <div class="q-top">
+          <div><h3>${esc(it.name)}</h3><span class="q-unit">${esc(it.unit)} · ${esc(s[s.length - 1][0].slice(5).replace("-", "/"))} 기준</span></div>
+          <div class="q-price">
+            <strong>${fmtNum(last, it.decimals)}</strong>
+            <span class="${dir(chg)}">${arrow(chg)} ${fmtNum(Math.abs(chg), it.decimals)} (${pct(chgPct)})</span>
+          </div>
+        </div>
+        <div class="q-chart">
+          <div class="q-tip" hidden></div>
+          ${chartSVG(pts, dir(rangePct))}
+          <div class="q-range"><span>저 ${fmtNum(Math.min(...vals), it.decimals)}</span><span class="${dir(rangePct)}">기간 ${pct(rangePct)}</span><span>고 ${fmtNum(Math.max(...vals), it.decimals)}</span></div>
+        </div>
+        <ul class="q-periods">${periods}</ul>
+      </article>`;
+    }).join("");
+    els.marketNote.textContent = "전일 대비 · 한국식 표기(상승 빨강, 하락 파랑). 아라비카 원화 환산 = 선물가 × 환율 ÷ 0.4536kg";
+    els.marketGrid.querySelectorAll(".q-chart").forEach((box) => bindChartHover(box, m.items[Number(box.closest(".quote").dataset.k)]));
+  }
+
+  function bindChartHover(box, it) {
+    const svg = box.querySelector("svg"), tip = box.querySelector(".q-tip");
+    const cursor = svg.querySelector(".cursor"), dot = svg.querySelector(".dot");
+    const pts = sliceRange(it.series, state.range);
+    const vals = pts.map((p) => p[1]);
+    const min = Math.min(...vals), span = Math.max(...vals) - min || 1;
+    const move = (clientX) => {
+      const r = svg.getBoundingClientRect();
+      const f = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+      const i = Math.round(f * (pts.length - 1));
+      const X = 4 + (i / (pts.length - 1)) * 312, Y = 4 + (1 - (pts[i][1] - min) / span) * 88;
+      cursor.setAttribute("x1", X); cursor.setAttribute("x2", X);
+      dot.setAttribute("cx", X); dot.setAttribute("cy", Y); svg.classList.add("hover");
+      tip.hidden = false;
+      tip.textContent = `${pts[i][0].replace(/-/g, ".")}  ${fmtNum(pts[i][1], it.decimals)}`;
+      tip.style.left = `${Math.min(r.width - tip.offsetWidth, Math.max(0, (X / 320) * r.width - tip.offsetWidth / 2))}px`;
+    };
+    const hide = () => { svg.classList.remove("hover"); tip.hidden = true; };
+    box.addEventListener("pointermove", (e) => move(e.clientX));
+    box.addEventListener("pointerdown", (e) => move(e.clientX));
+    box.addEventListener("pointerleave", hide);
+    box.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") setTimeout(hide, 1500); });
+  }
+
+  els.rangeTabs.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-range]");
+    if (!b) return;
+    state.range = Number(b.dataset.range);
+    localStorage.setItem("range", state.range);
+    renderMarket();
+  });
 
   // ---------- 화면 그리기 ----------
   function renderFilters() {
@@ -276,12 +383,26 @@
         <h2>${esc(a.title_ko)}</h2>
         ${translated && a.title !== a.title_ko ? `<p class="orig" lang="en">${esc(a.title)}</p>` : ""}
         ${a.summary_ko ? `<p class="summary">${esc(a.summary_ko)}</p>` : ""}
+        ${a.body_ko ? `<div class="body" id="body-${i}" hidden>${a.body_ko.split("\n").map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+          <button class="more-btn" data-i="${i}" aria-expanded="false" aria-controls="body-${i}">본문 보기 <span aria-hidden="true">▾</span></button>` : ""}
         ${a.key_points?.length ? `<ul class="points">${a.key_points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
         <div class="card-actions">
           <a class="link-btn" href="${esc(a.url)}" target="_blank" rel="noopener">원문 보기 ↗</a>
           ${speech.supported ? `<button class="say-btn" data-i="${i}" aria-label="이 기사 듣기">🔊 <span>듣기</span></button>` : ""}
         </div>
       </article>`).join("");
+    els.articles.querySelectorAll(".more-btn").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const card = btn.closest(".card");
+        const open = btn.getAttribute("aria-expanded") !== "true";
+        card.querySelector(".body").hidden = !open;
+        const sum = card.querySelector(".summary");
+        if (sum) sum.hidden = open;
+        btn.setAttribute("aria-expanded", String(open));
+        btn.innerHTML = open ? '본문 접기 <span aria-hidden="true">▴</span>' : '본문 보기 <span aria-hidden="true">▾</span>';
+        if (!open) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      })
+    );
     els.articles.querySelectorAll(".say-btn").forEach((btn) =>
       btn.addEventListener("click", () => speakArticle(btn, arts[Number(btn.dataset.i)]))
     );
@@ -317,7 +438,7 @@
     const machine = e.model === "google-translate";
     els.notice.hidden = e.translated !== false && !machine;
     els.notice.textContent = machine
-      ? "구글 자동 번역판입니다. 기사 앞부분을 번역했으며, 정확한 내용은 원문을 확인하세요."
+      ? "구글 자동 번역판입니다. 표현이 어색할 수 있으니 정확한 내용은 원문을 확인하세요."
       : "오늘은 번역에 실패해 영문 원문을 보여드립니다. 다음 실행 때 다시 번역합니다.";
     player.load(e);
     renderFilters();
@@ -361,6 +482,7 @@
   });
 
   // ---------- 시작 ----------
+  getJSON("data/market.json").then((m) => { state.market = m; renderMarket(); }).catch(() => {});
   (async () => {
     try {
       state.index = await getJSON("data/index.json");

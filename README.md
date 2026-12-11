@@ -37,7 +37,9 @@ GitHub Actions (매일 07:40 KST)
 | `TELEGRAM_BOT_TOKEN` | BotFather 가 준 봇 토큰 |
 | `TELEGRAM_CHAT_ID` | 위에서 확인한 숫자 |
 
-`ANTHROPIC_API_KEY` 가 없어도 동작은 합니다. 이 경우 번역 없이 영문 제목만 저장됩니다.
+`ANTHROPIC_API_KEY` 가 없어도 동작합니다. 이 경우 구글 무료 번역으로 제목과 본문을 번역합니다(요약·중요도 정렬은 없음). 키가 있어도 기사 본문 번역은 구글 무료 번역을 씁니다.
+
+원/달러 환율과 아라비카 커피 선물 시세는 Yahoo Finance 일별 종가를 매일 `docs/data/market.json` 에 저장합니다. 기사 본문은 원문 페이지에서 가져와 번역하므로 **개인 열람용**으로만 쓰세요(페이지는 검색엔진 수집을 막아 두었습니다).
 
 ### 4. GitHub Pages 켜기
 저장소 → **Settings → Pages** → Source: **Deploy from a branch** → Branch: `main` / 폴더: **`/docs`** → Save

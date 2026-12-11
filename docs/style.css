@@ -14,6 +14,8 @@
   --hero-ink-2: #cdb8a6;
   --radius: 16px;
   --shadow: 0 1px 2px rgba(43, 29, 20, .06), 0 4px 16px rgba(43, 29, 20, .06);
+  --up: #d7392f;
+  --down: #2867d8;
   color-scheme: light;
 }
 
@@ -33,6 +35,8 @@
     --hero-ink: #fbf3ea;
     --hero-ink-2: #b9a493;
     --shadow: none;
+    --up: #ff6b5e;
+    --down: #5f9bff;
     color-scheme: dark;
   }
 }
@@ -287,6 +291,68 @@ a { color: inherit; }
   color: var(--ink-3);
 }
 
+
+/* ---------- 시세 ---------- */
+.market { margin: 20px 0 4px; }
+.market-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.market-head h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+.seg button {
+  border: 0; background: none; border-radius: 8px;
+  padding: 5px 10px; font-size: 13px; font-weight: 600; color: var(--ink-2);
+}
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.market-grid { display: grid; gap: 10px; }
+.quote {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px 16px 12px; box-shadow: var(--shadow);
+}
+.q-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.q-top h3 { margin: 0; font-size: 15px; letter-spacing: -0.01em; }
+.q-unit { font-size: 12px; color: var(--ink-3); }
+.q-price { text-align: right; font-variant-numeric: tabular-nums; }
+.q-price strong { display: block; font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; }
+.q-price span { font-size: 13px; font-weight: 700; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.flat { color: var(--ink-3); }
+.q-chart { position: relative; margin-top: 8px; touch-action: pan-y; cursor: crosshair; }
+.chart { display: block; width: 100%; height: 96px; overflow: visible; }
+.chart .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.chart .area { opacity: .12; }
+.chart .base { stroke: var(--line); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.chart .cursor { stroke: var(--ink-3); vector-effect: non-scaling-stroke; }
+.chart .cursor, .chart .dot { display: none; }
+.chart.hover .cursor, .chart.hover .dot { display: inline; }
+.chart.up .line, .chart.up .dot { stroke: var(--up); } .chart.up .area, .chart.up .dot { fill: var(--up); }
+.chart.down .line, .chart.down .dot { stroke: var(--down); } .chart.down .area, .chart.down .dot { fill: var(--down); }
+.chart.flat .line { stroke: var(--ink-3); } .chart.flat .area { fill: var(--ink-3); }
+.q-tip {
+  position: absolute; top: -6px; z-index: 1; transform: translateY(-100%);
+  padding: 3px 8px; border-radius: 6px; white-space: nowrap;
+  background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.q-range { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.q-range .up, .q-range .down { font-weight: 700; }
+.q-periods {
+  list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(4, 1fr); text-align: center;
+}
+.q-periods li { display: grid; font-size: 12px; color: var(--ink-3); }
+.q-periods b { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.market-note { margin: 8px 2px 0; font-size: 12px; color: var(--ink-3); }
+
+/* ---------- 기사 본문 ---------- */
+.card .body { margin-top: 4px; color: var(--ink); font-size: 16px; line-height: 1.85; }
+.card .body p { margin: 0 0 12px; }
+.more-btn {
+  margin-top: 8px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2);
+  font-size: 13.5px; font-weight: 700; color: var(--ink-2);
+}
+.more-btn:hover { border-color: var(--ink-3); }
+
 /* ---------- 지난 뉴스 ---------- */
 .archive {
   position: fixed; inset: 0; z-index: 20;
@@ -328,6 +394,7 @@ a { color: inherit; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 @media (min-width: 640px) {
+  .market-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
   .briefing { padding: 28px; }
   .card { padding: 22px 22px 16px; }
 }

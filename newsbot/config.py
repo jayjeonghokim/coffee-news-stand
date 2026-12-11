@@ -21,6 +21,7 @@ class Feed:
     name: str
     url: str
     google_news: bool = False
+    bing_news: bool = False
 
 
 @dataclass

@@ -6,6 +6,7 @@
   <title>커피 뉴스 스탠드</title>
   <meta name="description" content="매일 아침 영문 커피 뉴스를 한국어로 번역·요약한 나만의 뉴스 스탠드">
   <meta name="theme-color" content="#2b1d14">
+  <meta name="robots" content="noindex, nofollow">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -68,6 +69,20 @@
       <div id="script" class="script" hidden></div>
     </section>
 
+    <section class="market" id="market" aria-labelledby="market-title" hidden>
+      <div class="market-head">
+        <h2 id="market-title">시세</h2>
+        <div class="seg" id="range-tabs" role="group" aria-label="차트 기간">
+          <button data-range="7" aria-pressed="false">1주</button>
+          <button data-range="30" aria-pressed="true">1개월</button>
+          <button data-range="90" aria-pressed="false">3개월</button>
+          <button data-range="365" aria-pressed="false">1년</button>
+        </div>
+      </div>
+      <div class="market-grid" id="market-grid"></div>
+      <p class="market-note" id="market-note"></p>
+    </section>
+
     <div class="filters" id="filters" role="toolbar" aria-label="분류 필터"></div>
 
     <section id="articles" class="articles" aria-live="polite"></section>
@@ -84,7 +99,7 @@
   </aside>
 
   <footer class="footer">
-    영문 기사를 AI로 번역·요약했습니다. 정확한 내용은 원문을 확인하세요.
+    영문 기사를 자동 번역했습니다. 정확한 내용은 원문을 확인하세요. 개인 열람용입니다.<br>시세: Yahoo Finance 일별 종가 (아라비카는 ICE 뉴욕 근월물)
   </footer>
 
   <script src="app.js"></script>

@@ -26,10 +26,10 @@ feeds:
     url: https://www.freshcup.com/feed/
   - name: BeanScene
     url: https://www.beanscenemag.com.au/feed/
-  # Google 뉴스 검색: 시세·업계 뉴스를 넓게 보완
-  - name: Google News (커피 시세)
-    url: https://news.google.com/rss/search?q=(arabica+OR+robusta+OR+%22coffee+prices%22+OR+%22coffee+futures%22)+when:2d&hl=en-US&gl=US&ceid=US:en
-    google_news: true
-  - name: Google News (커피 업계)
-    url: https://news.google.com/rss/search?q=(%22coffee+industry%22+OR+%22coffee+chain%22+OR+%22specialty+coffee%22)+when:2d&hl=en-US&gl=US&ceid=US:en
-    google_news: true
+  # Bing 뉴스 검색: 시세·업계 뉴스를 넓게 보완 (원문 주소를 줘서 본문을 가져올 수 있음)
+  - name: Bing News (커피 시세)
+    url: https://www.bing.com/news/search?q=%22coffee+prices%22+OR+arabica+OR+robusta+OR+%22coffee+futures%22&format=rss&setlang=en-us&mkt=en-us&qft=sortbydate%3d%221%22
+    bing_news: true
+  - name: Bing News (커피 업계)
+    url: https://www.bing.com/news/search?q=%22coffee+industry%22+OR+%22specialty+coffee%22+OR+%22coffee+chain%22&format=rss&setlang=en-us&mkt=en-us&qft=sortbydate%3d%221%22
+    bing_news: true

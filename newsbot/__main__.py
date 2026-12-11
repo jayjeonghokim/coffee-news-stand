@@ -13,6 +13,8 @@ from datetime import datetime, timedelta
 from . import telegram
 from .config import AUDIO_DIR, DATA_DIR, SITE_DIR, STATE_FILE, load_config
 from .fetch import collect
+from .freetrans import translate_bodies
+from .market import update_market
 from .summarize import WEEKDAYS, summarize
 from .tts import make_audio
 
@@ -50,6 +52,11 @@ def build() -> None:
             "briefing_script": "좋은 아침입니다. 오늘은 새로 올라온 커피 뉴스가 없습니다. 안전 운전하세요.",
         }
 
+    if result.get("model") != "google-translate" and result["translated"]:
+        translate_bodies(result["articles"], {a["id"]: a for a in articles})
+
+    market = update_market(DATA_DIR / "market.json")
+
     audio_name = f"{today}.mp3"
     has_audio = make_audio(result["briefing_script"], cfg.tts_voice, cfg.tts_rate, AUDIO_DIR / audio_name)
 
@@ -58,6 +65,7 @@ def build() -> None:
         "date_label": date_label(today),
         "generated_at": datetime.now(cfg.tz).isoformat(timespec="seconds"),
         **result,
+        "market": market,
         "audio": f"audio/{audio_name}" if has_audio else None,
     }
     _write_json(DATA_DIR / f"{today}.json", edition)

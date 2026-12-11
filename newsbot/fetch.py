@@ -7,10 +7,12 @@ import html
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlsplit, urlunsplit
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 import feedparser
 import requests
+import trafilatura
 
 from .config import Config, Feed
 
@@ -21,6 +23,7 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 )
 MAX_TEXT_CHARS = 3500  # 기사당 모델에 보내는 본문 최대 길이
+MAX_BODY_CHARS = 6000  # 기사 페이지에서 가져와 번역할 본문 최대 길이
 
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
@@ -85,6 +88,12 @@ def fetch_feed(feed: Feed, since: datetime) -> list[dict]:
 
         source = feed.name
         text = _entry_text(entry)
+        if feed.bing_news:
+            # Bing 뉴스는 apiclick 주소의 url 파라미터에 원문 주소가 있다.
+            real = parse_qs(urlsplit(url).query).get("url")
+            if real:
+                url = real[0]
+            source = entry.get("news_source") or source
         if feed.google_news:
             # Google 뉴스는 "제목 - 매체명" 형식이고 본문이 거의 없다.
             src = entry.get("source", {}).get("title")
@@ -101,6 +110,7 @@ def fetch_feed(feed: Feed, since: datetime) -> list[dict]:
             "feed": feed.name,
             "published": (published or datetime.now(timezone.utc)).isoformat(),
             "text": text,
+            "body": "",
         })
     log.info("%s: %d건", feed.name, len(items))
     return items
@@ -117,7 +127,7 @@ def collect(cfg: Config, seen: dict[str, str], today: str) -> list[dict]:
     for feed in cfg.feeds:
         all_items.extend(fetch_feed(feed, since))
 
-    all_items.sort(key=lambda a: (a["text"] != "", a["published"]), reverse=True)
+    all_items.sort(key=lambda a: (len(a["text"]) > 300, a["published"]), reverse=True)
 
     picked, titles, per_source = [], set(), {}
     for item in all_items:
@@ -133,7 +143,41 @@ def collect(cfg: Config, seen: dict[str, str], today: str) -> list[dict]:
         per_source[item["feed"]] = per_source.get(item["feed"], 0) + 1
         picked.append(item)
 
-    # 본문이 있는 매체 기사를 우선하되, 최종 순서는 최신순
+    # 후보를 넉넉히 잡아 본문을 가져온 뒤, 본문이 있는 기사를 우선한다. 최종 순서는 최신순.
+    picked = picked[: cfg.max_articles + 8]
+    add_bodies(picked)
+    picked.sort(key=lambda a: a["body"] != "", reverse=True)
     picked = picked[: cfg.max_articles + 4]  # 모델이 관련 없는 기사를 빼도록 약간 여유
     picked.sort(key=lambda a: a["published"], reverse=True)
     return picked
+
+
+def _extract_body(item: dict) -> None:
+    """기사 페이지에서 본문을 문단 단위로 뽑아 item["body"] 에 넣는다."""
+    if "news.google.com" in item["url"]:
+        return
+    try:
+        resp = requests.get(item["url"], headers={"User-Agent": USER_AGENT}, timeout=20)
+        resp.raise_for_status()
+        body = trafilatura.extract(resp.text, include_comments=False, include_tables=False, favor_precision=True) or ""
+    except Exception as e:  # noqa: BLE001
+        log.info("본문 추출 실패 %s: %s", item["url"][:80], e)
+        return
+    paras = [p.strip() for p in body.split("\n") if len(p.strip()) > 1]
+    out, size = [], 0
+    for p in paras:
+        if size + len(p) > MAX_BODY_CHARS:
+            break
+        out.append(p)
+        size += len(p)
+    body = "\n".join(out)
+    if len(body) > len(item["text"]) * 0.8 and len(body) > 200:
+        item["body"] = body
+        if len(item["text"]) < 300:
+            item["text"] = body[:MAX_TEXT_CHARS]
+
+
+def add_bodies(items: list[dict]) -> None:
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(_extract_body, items))
+    log.info("본문 추출: %d/%d건", sum(1 for a in items if a["body"]), len(items))

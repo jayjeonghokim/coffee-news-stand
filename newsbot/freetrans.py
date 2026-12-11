@@ -1,7 +1,8 @@
-"""API 키 없이 구글 무료 번역으로 한국어판을 만든다.
+"""구글 무료 번역으로 기사 본문을 번역한다.
 
-공식 API 가 아니라 막힐 수 있으므로, 실패하면 None 을 돌려 영문판으로 넘어간다.
-요약은 하지 않고 기사 앞부분 몇 문장을 번역한다.
+- API 키가 없을 때: 제목·본문을 번역해 한국어판을 통째로 만든다(translate_edition).
+- Claude 로 요약할 때도 본문 번역은 여기서 한다(translate_bodies).
+공식 API 가 아니라 막힐 수 있으므로, 실패하면 본문 없이 넘어간다.
 """
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ import requests
 log = logging.getLogger(__name__)
 
 URL = "https://translate.googleapis.com/translate_a/single"
-SUMMARY_CHARS = 350  # 카드에 보여줄 본문 앞부분 길이(영문 기준)
+SUMMARY_CHARS = 350  # 본문이 없을 때 카드에 보여줄 앞부분 길이(영문 기준)
+CHUNK_CHARS = 3800  # 한 번에 번역할 최대 길이
 
 # 영문 키워드로 대략 분류 (먼저 맞는 것 우선)
 CATEGORY_RULES = [
@@ -35,7 +37,7 @@ def _translate(text: str, session: requests.Session) -> str:
         try:
             r = session.post(
                 URL,
-                params={"client": "gtx", "sl": "en", "tl": "ko", "dt": "t"},
+                params={"client": "gtx", "sl": "auto", "tl": "ko", "dt": "t"},
                 data={"q": text},
                 timeout=20,
             )
@@ -76,20 +78,71 @@ def _spoken(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def translate_edition(articles: list[dict], date_spoken: str, max_articles: int) -> dict | None:
-    articles = articles[:max_articles]
+def _session() -> requests.Session:
     session = requests.Session()
     session.headers["User-Agent"] = "Mozilla/5.0"
+    return session
+
+
+def translate_body(body: str, session: requests.Session) -> str:
+    """문단(줄바꿈)을 유지하며 긴 본문을 나눠 번역한다."""
+    chunks, cur = [], ""
+    for para in body.split("\n"):
+        if cur and len(cur) + len(para) + 1 > CHUNK_CHARS:
+            chunks.append(cur)
+            cur = ""
+        cur = f"{cur}\n{para}" if cur else para[:CHUNK_CHARS]
+    if cur:
+        chunks.append(cur)
+    out = []
+    for c in chunks:
+        out.append(_translate(c, session))
+        time.sleep(0.3)
+    return "\n".join(p.strip() for p in "\n".join(out).split("\n") if p.strip())
+
+
+def _first_sentences(text: str, limit: int = 220) -> str:
+    out = ""
+    for s in re.split(r"(?<=[.!?다])\s+", text.replace("\n", " ")):
+        if out and len(out) + len(s) > limit:
+            break
+        out = f"{out} {s}".strip()
+    return out
+
+
+def translate_bodies(items: list[dict], sources: dict[str, dict]) -> None:
+    """Claude 결과 기사에 body_ko 를 채운다. 실패한 기사는 비워 둔다."""
+    session = _session()
+    for it in items:
+        body = sources.get(it["id"], {}).get("body")
+        if not body or it.get("body_ko"):
+            continue
+        try:
+            it["body_ko"] = translate_body(body, session)
+        except RuntimeError as e:
+            log.warning("%s 본문 번역을 멈춥니다.", e)
+            return
+    log.info("본문 번역: %d건", sum(1 for it in items if it.get("body_ko")))
+
+
+def translate_edition(articles: list[dict], date_spoken: str, max_articles: int) -> dict | None:
+    articles = articles[:max_articles]
+    session = _session()
     items = []
     try:
         for a in articles:
-            lead = _lead(a["text"])
             title_ko = _translate(a["title"], session)
-            summary_ko = _translate(lead, session) if lead else ""
+            body_ko = translate_body(a["body"], session) if a.get("body") else ""
+            if body_ko:
+                summary_ko = _first_sentences(body_ko)
+            else:
+                lead = _lead(a["text"])
+                summary_ko = _translate(lead, session) if lead else ""
             items.append({
                 **{k: a[k] for k in ("id", "url", "title", "source", "published")},
                 "title_ko": title_ko or a["title"],
                 "summary_ko": summary_ko,
+                "body_ko": body_ko,
                 "key_points": [],
                 "category": _category(a),
                 "importance": 3,

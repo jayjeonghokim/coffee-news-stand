@@ -23,6 +23,12 @@ def _call(token: str, method: str, **kwargs) -> dict:
 def build_message(edition: dict, page_url: str | None) -> str:
     e = html.escape
     lines = [f"☕ <b>{e(edition['date_label'])} 커피 뉴스</b>", "", f"<i>{e(edition['headline'])}</i>", ""]
+    market = edition.get("market") or {}
+    for m in market.values():
+        arrow = "▲" if m["change"] > 0 else ("▼" if m["change"] < 0 else "–")
+        lines.append(f"📈 {e(m['name'])} <b>{m['last']:,.{m['decimals']}f}</b>{e(m['unit'])} {arrow}{abs(m['change_pct']):.2f}%")
+    if market:
+        lines.append("")
     for i, a in enumerate(edition["articles"], 1):
         star = "🔥 " if a["importance"] >= 4 else ""
         lines.append(f"{i}. {star}<a href=\"{e(a['url'], quote=True)}\">{e(a['title_ko'])}</a>")
