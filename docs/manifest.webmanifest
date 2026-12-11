@@ -1,0 +1,15 @@
+{
+  "name": "커피 뉴스 스탠드",
+  "short_name": "커피 뉴스",
+  "description": "매일 아침 영문 커피 뉴스를 한국어로 번역·요약",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f2ec",
+  "theme_color": "#2b1d14",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

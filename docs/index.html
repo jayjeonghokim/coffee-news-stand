@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>커피 뉴스 스탠드</title>
+  <meta name="description" content="매일 아침 영문 커피 뉴스를 한국어로 번역·요약한 나만의 뉴스 스탠드">
+  <meta name="theme-color" content="#2b1d14">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="커피 뉴스">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">☕</span>
+        <span>
+          <span class="brand-name">커피 뉴스 스탠드</span>
+          <span class="brand-sub">Daily Coffee Briefing</span>
+        </span>
+      </a>
+      <button class="icon-btn" id="archive-btn" aria-label="지난 뉴스 보기" aria-expanded="false" aria-controls="archive">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zm-2 8h14v10H5zm2 2v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2z"/></svg>
+      </button>
+    </div>
+    <nav class="date-nav" aria-label="날짜 이동">
+      <button class="nav-btn" id="prev-btn" aria-label="이전 날짜">‹</button>
+      <div class="date-current">
+        <span id="date-label">불러오는 중…</span>
+      </div>
+      <button class="nav-btn" id="next-btn" aria-label="다음 날짜">›</button>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="briefing" aria-labelledby="headline">
+      <p class="eyebrow">오늘의 한 줄</p>
+      <h1 id="headline" class="headline"></h1>
+      <p id="notice" class="notice" hidden></p>
+
+      <div class="player" id="player">
+        <button class="play-btn" id="play-btn" aria-label="브리핑 듣기">
+          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>
+        </button>
+        <div class="player-body">
+          <div class="player-title">
+            <strong id="player-title">음성 브리핑</strong>
+            <span id="player-time" class="player-time"></span>
+          </div>
+          <div class="progress" id="progress" role="slider" aria-label="재생 위치" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="player-actions">
+            <button class="chip-btn" id="back-btn" aria-label="15초 뒤로">-15초</button>
+            <button class="chip-btn" id="speed-btn" aria-label="재생 속도">1.0×</button>
+            <button class="chip-btn" id="fwd-btn" aria-label="30초 앞으로">+30초</button>
+            <button class="chip-btn" id="script-btn" aria-expanded="false" aria-controls="script">원고 보기</button>
+          </div>
+        </div>
+        <audio id="audio" preload="metadata"></audio>
+      </div>
+      <div id="script" class="script" hidden></div>
+    </section>
+
+    <div class="filters" id="filters" role="toolbar" aria-label="분류 필터"></div>
+
+    <section id="articles" class="articles" aria-live="polite"></section>
+  </main>
+
+  <aside class="archive" id="archive" hidden>
+    <div class="archive-panel" role="dialog" aria-modal="true" aria-labelledby="archive-title">
+      <div class="archive-head">
+        <h2 id="archive-title">지난 뉴스</h2>
+        <button class="icon-btn" id="archive-close" aria-label="닫기">✕</button>
+      </div>
+      <ul id="archive-list" class="archive-list"></ul>
+    </div>
+  </aside>
+
+  <footer class="footer">
+    영문 기사를 AI로 번역·요약했습니다. 정확한 내용은 원문을 확인하세요.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
