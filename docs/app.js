@@ -314,8 +314,11 @@
     document.title = `${e.date_label} 커피 뉴스 스탠드`;
     els.dateLabel.textContent = e.date_label;
     els.headline.textContent = e.headline;
-    els.notice.hidden = e.translated !== false;
-    els.notice.textContent = "번역 기능이 아직 설정되지 않아 영문 원문을 보여드립니다. GitHub Secrets에 ANTHROPIC_API_KEY를 등록하면 다음 실행부터 한국어 요약이 만들어집니다.";
+    const machine = e.model === "google-translate";
+    els.notice.hidden = e.translated !== false && !machine;
+    els.notice.textContent = machine
+      ? "구글 자동 번역판입니다. 기사 앞부분을 번역했으며, 정확한 내용은 원문을 확인하세요."
+      : "오늘은 번역에 실패해 영문 원문을 보여드립니다. 다음 실행 때 다시 번역합니다.";
     player.load(e);
     renderFilters();
     renderArticles();

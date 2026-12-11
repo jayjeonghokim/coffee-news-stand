@@ -1,4 +1,7 @@
-"""Claude API 로 기사를 한국어로 번역·요약하고 음성 브리핑 원고를 만든다."""
+"""Claude API 로 기사를 한국어로 번역·요약하고 음성 브리핑 원고를 만든다.
+
+API 키가 없으면 구글 무료 번역(freetrans)으로, 그마저 실패하면 영문 그대로 만든다.
+"""
 from __future__ import annotations
 
 import json
@@ -8,6 +11,7 @@ from datetime import datetime
 import anthropic
 
 from .config import Config
+from .freetrans import translate_edition
 
 log = logging.getLogger(__name__)
 
@@ -85,8 +89,10 @@ def _date_strings(date: str) -> tuple[str, str]:
 def summarize(cfg: Config, articles: list[dict], date: str) -> dict:
     """번역·요약 결과(edition 의 일부)를 돌려준다."""
     if not cfg.anthropic_api_key:
-        log.warning("ANTHROPIC_API_KEY 가 없어 번역 없이 원문 그대로 저장합니다.")
-        return _untranslated(articles, date)
+        log.warning("ANTHROPIC_API_KEY 가 없어 구글 무료 번역으로 만듭니다.")
+        _, date_spoken = _date_strings(date)
+        result = translate_edition(articles, date_spoken, cfg.max_articles)
+        return result or _untranslated(articles, date)
 
     date_ko, date_spoken = _date_strings(date)
     payload = [
@@ -164,14 +170,14 @@ def _untranslated(articles: list[dict], date: str) -> dict:
     ]
     script = (
         f"좋은 아침입니다. {date_spoken} 커피 뉴스 브리핑입니다. "
-        "아직 번역 기능이 설정되지 않아 오늘은 기사 제목만 안내해 드립니다. "
+        "오늘은 번역에 실패해 기사 제목만 안내해 드립니다. "
         f"오늘 수집된 기사는 모두 {len(items)}건입니다. "
         "이상 오늘의 커피 뉴스였습니다. 안전 운전하세요."
     )
     return {
         "translated": False,
         "model": None,
-        "headline": "번역 대기 중: API 키를 등록하면 한국어 요약이 만들어집니다.",
+        "headline": "번역에 실패해 영문 원문으로 제공합니다.",
         "briefing_script": script,
         "articles": items[:12],
     }
